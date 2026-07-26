@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>System Design Blueprints</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+
+:root{
+  --bg-deep:#0a2140;
+  --bg:#0d2b4e;
+  --grid:rgba(151,196,235,0.10);
+  --grid-strong:rgba(151,196,235,0.18);
+  --paper:#eaf3fb;
+  --muted:#7fa3c4;
+  --muted-dim:#527191;
+  --orange:#ff7a45;
+  --lime:#a8e05f;
+  --red:#ff6b6b;
+  --panel:rgba(234,243,251,0.04);
+  --panel-border:rgba(151,196,235,0.28);
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    repeating-linear-gradient(0deg, var(--grid) 0px, var(--grid) 1px, transparent 1px, transparent 32px),
+    repeating-linear-gradient(90deg, var(--grid) 0px, var(--grid) 1px, transparent 1px, transparent 32px),
+    linear-gradient(180deg, var(--bg-deep), var(--bg) 6%, var(--bg));
+  color:var(--paper);
+  font-family:'Inter',sans-serif;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+}
+
+h1,h2,h3{font-family:'Space Grotesk',sans-serif; margin:0;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+a{color:var(--orange);}
+
+/* corner registration marks, blueprint style */
+.crosshair{position:fixed; width:22px; height:22px; opacity:.35; pointer-events:none; z-index:5;}
+.crosshair::before,.crosshair::after{content:"";position:absolute;background:var(--muted);}
+.crosshair::before{width:100%;height:1px;top:50%;left:0;}
+.crosshair::after{width:1px;height:100%;left:50%;top:0;}
+.ch-tl{top:14px;left:14px;} .ch-tr{top:14px;right:14px;} .ch-bl{bottom:14px;left:14px;} .ch-br{bottom:14px;right:14px;}
+
+.wrap{max-width:960px; margin:0 auto; padding:0 24px 100px;}
+
+/* HERO */
+.hero{padding:90px 24px 60px; text-align:center; position:relative;}
+.hero .eyebrow{
+  display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.28em;
+  color:var(--orange); border:1px solid var(--panel-border); padding:6px 14px; border-radius:2px; margin-bottom:22px;
+  text-transform:uppercase;
+}
+.hero h1{font-size:clamp(34px,6vw,64px); font-weight:700; letter-spacing:-0.02em; max-width:820px; margin:0 auto;}
+.hero p{color:var(--muted); max-width:560px; margin:18px auto 0; font-size:16px;}
+
+.index{
+  display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:40px; max-width:820px; margin-left:auto; margin-right:auto;
+}
+.index a{
+  text-decoration:none; color:var(--paper); font-family:'IBM Plex Mono',monospace; font-size:12.5px;
+  border:1px solid var(--panel-border); padding:9px 13px; border-radius:2px; background:var(--panel);
+  display:flex; gap:8px; align-items:center; transition:border-color .15s, transform .15s;
+}
+.index a:hover{border-color:var(--orange); transform:translateY(-2px);}
+.index .n{color:var(--orange); font-weight:600;}
+
+/* TITLE BLOCK per sheet (mimics architectural drawing title block) */
+.sheet{padding:70px 0 10px; border-top:1px solid var(--grid-strong); scroll-margin-top:20px;}
+.sheet:first-of-type{border-top:none;}
+.titleblock{
+  display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:14px;
+  border-bottom:2px solid var(--panel-border); padding-bottom:18px; margin-bottom:34px;
+}
+.titleblock .sheetno{font-family:'IBM Plex Mono',monospace; color:var(--orange); font-size:13px; letter-spacing:.15em;}
+.titleblock h2{font-size:clamp(24px,4vw,34px); margin-top:6px;}
+.titleblock .tagline{color:var(--muted); font-size:14px; max-width:320px; text-align:right;}
+
+.callout{
+  background:var(--panel); border:1px solid var(--panel-border); border-left:3px solid var(--lime);
+  border-radius:3px; padding:18px 20px; margin-bottom:34px;
+}
+.callout .label{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.2em; color:var(--lime); text-transform:uppercase; margin-bottom:8px;}
+.callout p{margin:0; font-size:15.5px;}
+
+.diagram-box{
+  border:1px solid var(--panel-border); border-radius:4px; background:radial-gradient(ellipse at 50% 0%, rgba(151,196,235,0.06), transparent 70%);
+  padding:22px 10px; margin-bottom:34px; overflow-x:auto;
+}
+.diagram-box svg{display:block; margin:0 auto; max-width:100%; height:auto;}
+.diagram-caption{text-align:center; font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--muted); margin-top:10px; letter-spacing:.03em;}
+
+.cheatsheet{
+  border:1px solid var(--panel-border); border-radius:4px; padding:22px 24px; margin-bottom:20px; background:rgba(255,122,69,0.03);
+}
+.cheatsheet .label{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.2em; color:var(--orange); text-transform:uppercase; margin-bottom:12px;}
+.cheatsheet ul{margin:0; padding-left:20px;}
+.cheatsheet li{margin-bottom:7px; font-size:14.5px;}
+.cheatsheet code{background:rgba(151,196,235,0.12); padding:1px 6px; border-radius:2px; font-family:'IBM Plex Mono',monospace; font-size:13px;}
+
+.codebox{
+  background:#081a30; border:1px solid var(--panel-border); border-radius:4px; padding:16px 18px; margin:16px 0;
+  font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:#bcd9f0; overflow-x:auto; white-space:pre;
+}
+
+details.qa{border:1px solid var(--panel-border); border-radius:3px; margin-bottom:8px; background:var(--panel);}
+details.qa summary{padding:12px 16px; cursor:pointer; font-size:14px; font-weight:500; list-style:none; display:flex; gap:10px;}
+details.qa summary::before{content:"Q"; font-family:'IBM Plex Mono',monospace; color:var(--orange); font-weight:700;}
+details.qa summary::-webkit-details-marker{display:none;}
+details.qa[open] summary{border-bottom:1px solid var(--panel-border);}
+details.qa .a{padding:12px 16px 16px 40px; font-size:14px; color:var(--muted); }
+details.qa .a::before{content:"A — ";color:var(--lime); font-family:'IBM Plex Mono',monospace;}
+
+/* interactive widgets */
+.widget{border:1px dashed var(--panel-border); border-radius:4px; padding:20px; margin-bottom:34px; background:rgba(168,224,95,0.03);}
+.widget .label{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.2em; color:var(--lime); text-transform:uppercase; margin-bottom:14px;}
+.btn{
+  font-family:'IBM Plex Mono',monospace; background:var(--orange); color:#0a2140; border:none; padding:9px 16px;
+  border-radius:2px; cursor:pointer; font-size:13px; font-weight:600; transition:transform .1s;
+}
+.btn:hover{transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn.secondary{background:transparent; border:1px solid var(--panel-border); color:var(--paper);}
+
+/* token bucket widget */
+.bucket-row{display:flex; align-items:center; gap:24px; flex-wrap:wrap;}
+.bucket{width:120px; height:100px; border:3px solid var(--muted); border-top:none; border-radius:0 0 14px 14px; position:relative; display:flex; align-items:flex-end; justify-content:center; padding:8px; gap:5px; flex-wrap:wrap;}
+.token{width:14px; height:14px; border-radius:50%; background:var(--lime); box-shadow:0 0 6px rgba(168,224,95,.6);}
+.bucket-log{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--muted); min-height:20px;}
+
+/* bloom filter widget */
+.bitarray{display:flex; gap:4px; flex-wrap:wrap; margin:14px 0;}
+.bit{width:28px; height:28px; border:1px solid var(--panel-border); border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted-dim); transition:.25s;}
+.bit.on{background:var(--orange); color:#0a2140; border-color:var(--orange); font-weight:700;}
+.bit.hit{outline:2px solid var(--lime);}
+.bloom-controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:6px;}
+.bloom-controls input{font-family:'IBM Plex Mono',monospace; background:#081a30; border:1px solid var(--panel-border); color:var(--paper); padding:8px 10px; border-radius:2px; width:110px;}
+.bloom-result{font-family:'IBM Plex Mono',monospace; font-size:13px; margin-top:8px;}
+
+/* svg diagram shared styles */
+.flowline{stroke:var(--muted); stroke-width:1.6; fill:none; stroke-dasharray:5 5;}
+.node-box{fill:var(--panel); stroke:var(--panel-border); stroke-width:1.4; rx:5;}
+.node-label{fill:var(--paper); font-family:'IBM Plex Mono', monospace; font-size:12px; text-anchor:middle;}
+.node-sub{fill:var(--muted); font-family:'IBM Plex Mono', monospace; font-size:10px; text-anchor:middle;}
+.dot{fill:var(--orange);}
+.dot-lime{fill:var(--lime);}
+.dot-red{fill:var(--red);}
+
+/* footer checklist */
+.checklist{border-top:1px solid var(--grid-strong); padding-top:50px; margin-top:60px;}
+.checklist h3{font-size:22px; margin-bottom:20px;}
+.checklist ol{padding-left:22px;}
+.checklist li{margin-bottom:10px; font-size:14.5px;}
+.checklist .who{margin-top:40px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted-dim); text-align:center; letter-spacing:.05em;}
+
+@media (max-width:640px){
+  .titleblock{flex-direction:column; align-items:flex-start;}
+  .titleblock .tagline{text-align:left;}
+}
+</style>
+</head>
+<body>
+
+<div class="crosshair ch-tl"></div><div class="crosshair ch-tr"></div><div class="crosshair ch-bl"></div><div class="crosshair ch-br"></div>
+
+<div class="hero">
+  <span class="eyebrow">Interview Drafting Set — 8 Sheets</span>
+  <h1>System Design Blueprints</h1>
+  <p>Eight backend problems, drawn out plainly and rebuilt for interview day. Plain-English callouts first, moving diagrams to watch the data move, then the cheat sheet examiners actually probe.</p>
+  <div class="index">
+    <a href="#sheet-01"><span class="n">01</span> Password Salting</a>
+    <a href="#sheet-02"><span class="n">02</span> Last-Seat Booking</a>
+    <a href="#sheet-03"><span class="n">03</span> Live Notifications</a>
+    <a href="#sheet-04"><span class="n">04</span> Bloom Filter</a>
+    <a href="#sheet-05"><span class="n">05</span> Hot Key Problem</a>
+    <a href="#sheet-06"><span class="n">06</span> Rate Limiting</a>
+    <a href="#sheet-07"><span class="n">07</span> Metrics Pipeline</a>
+    <a href="#sheet-08"><span class="n">08</span> Aggregator Pattern</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ============ SHEET 01 : SALT / BCRYPT ============ -->
+<section class="sheet" id="sheet-01">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 01 / 08 — AUTH</div><h2>Password Salting &amp; BCrypt</h2></div>
+    <div class="tagline">Why identical passwords never look identical in the database</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Think of two people who both cook the exact same recipe. If they each add a different secret spice first, the two dishes taste completely different — even though the base recipe was identical. The salt is that secret spice, mixed into your password before it's cooked (hashed). That way, if two users both pick "admin123," their stored hashes still look nothing alike, and a hacker's pre-made table of common hash results becomes useless.</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 190" width="720">
+      <rect class="node-box" x="20" y="70" width="110" height="50"/>
+      <text class="node-label" x="75" y="99">"admin123"</text>
+      <text class="node-sub" x="75" y="60">password</text>
+
+      <path class="flowline" d="M130,95 H210"/>
+      <circle class="dot" r="5"><animateMotion dur="2s" repeatCount="indefinite" path="M130,95 H210"/></circle>
+
+      <rect class="node-box" x="210" y="70" width="90" height="50"/>
+      <text class="node-label" x="255" y="99">+ salt</text>
+      <text class="node-sub" x="255" y="60">random</text>
+
+      <path class="flowline" d="M300,95 H390"/>
+      <circle class="dot-lime" r="5"><animateMotion dur="2s" begin="0.3s" repeatCount="indefinite" path="M300,95 H390"/></circle>
+
+      <rect class="node-box" x="390" y="55" width="130" height="80" rx="8"/>
+      <text class="node-label" x="455" y="88">BCrypt</text>
+      <text class="node-sub" x="455" y="104">2^cost rounds</text>
+      <text class="node-sub" x="455" y="118">(work factor)</text>
+
+      <path class="flowline" d="M520,95 H610"/>
+      <circle class="dot" r="5"><animateMotion dur="2s" begin="0.6s" repeatCount="indefinite" path="M520,95 H610"/></circle>
+
+      <rect class="node-box" x="610" y="70" width="95" height="50"/>
+      <text class="node-label" x="657" y="93">$2a$10$...</text>
+      <text class="node-sub" x="657" y="60">stored hash</text>
+
+      <text class="node-sub" x="360" y="170" font-size="11">salt travels *inside* the final hash — it isn't secret, it just has to be unique</text>
+    </svg>
+    <div class="diagram-caption">password → salted → run through 2^cost rounds → one-way hash saved to DB</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li><strong>Salt</strong> = random value added before hashing. Purpose: defeats rainbow-table attacks. Stored alongside the hash, but not secret.</li>
+      <li><strong>Cost factor</strong> = work factor. Rounds actually performed = <code>2^cost</code>. Raising cost by 1 doubles the time to compute — and doubles a brute-forcer's cost too.</li>
+      <li>Only the <strong>final</strong> hash output is stored — intermediate round values are thrown away.</li>
+      <li>Hash format: <code>$algorithm$cost$salt+hash</code>, e.g. <code>$2a$10$Dow1vWZkZV9uHh3KxYxkLe...</code></li>
+      <li>Login check = extract salt + cost from the stored string → rehash the typed password with them → compare to stored hash. Never decrypt — hashing is one-way.</li>
+    </ul>
+    <div class="codebox">String hashed = BCrypt.hashpw(password, BCrypt.gensalt(10));
+boolean match = BCrypt.checkpw(inputPassword, hashed);</div>
+  </div>
+
+  <details class="qa"><summary>Why not just use a fast hash like SHA-256 with a salt?</summary><div class="a">SHA-256 is built for speed, which is exactly wrong for passwords — GPUs can try billions per second. BCrypt is deliberately slow and tunable via cost factor, so brute-forcing stays expensive even as hardware improves.</div></details>
+  <details class="qa"><summary>If the salt isn't secret, what's actually stopping an attacker?</summary><div class="a">The salt's job isn't secrecy, it's uniqueness. It forces the attacker to compute a fresh rainbow table per user instead of reusing one giant precomputed table for everyone.</div></details>
+</section>
+
+<!-- ============ SHEET 02 : SEAT BOOKING ============ -->
+<section class="sheet" id="sheet-02">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 02 / 08 — CONCURRENCY</div><h2>Last-Seat Booking at Scale</h2></div>
+    <div class="tagline">Millions of clicks, one seat, zero double-bookings</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Picture a concert with exactly one ticket left, and a thousand people shouting "I want it!" at the same time. You need a single bouncer with a mechanical clicker (Redis) who counts down one at a time, no matter how many people shout at once. Once someone wins, their request gets dropped into a mail slot labelled with the seat number (Kafka), and mail for that same seat always lands on the same desk — so it's opened and filed in the exact order it arrived.</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 260" width="720">
+      <rect class="node-box" x="10" y="20" width="90" height="40"/><text class="node-label" x="55" y="45">User A</text>
+      <rect class="node-box" x="10" y="80" width="90" height="40"/><text class="node-label" x="55" y="105">User B</text>
+
+      <path class="flowline" d="M100,40 H230,110"/>
+      <path class="flowline" d="M100,100 H230,110"/>
+      <path d="M100,40 C160,40 160,90 230,100" class="flowline"/>
+      <path d="M100,100 C160,100 160,50 230,40" class="flowline"/>
+
+      <rect class="node-box" x="230" y="55" width="120" height="50" rx="6"/>
+      <text class="node-label" x="290" y="78">Redis</text>
+      <text class="node-sub" x="290" y="94">DECR seat:101</text>
+      <circle class="dot" r="5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M100,40 C160,40 160,90 230,90"/></circle>
+      <circle class="dot-lime" r="5"><animateMotion dur="1.6s" begin="0.4s" repeatCount="indefinite" path="M100,100 C160,100 160,60 230,60"/></circle>
+
+      <path class="flowline" d="M350,80 H450"/>
+      <circle class="dot-lime" r="5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M350,80 H450"/></circle>
+
+      <rect class="node-box" x="450" y="30" width="140" height="100" rx="6"/>
+      <text class="node-label" x="520" y="50">Kafka topic</text>
+      <line x1="465" y1="65" x2="575" y2="65" stroke="var(--panel-border)"/>
+      <text class="node-sub" x="520" y="80">partition 0</text>
+      <text class="node-sub" x="520" y="98">partition 1 ●</text>
+      <text class="node-sub" x="520" y="116">partition 2</text>
+
+      <path class="flowline" d="M590,98 H660"/>
+      <circle class="dot-lime" r="5"><animateMotion dur="1.2s" repeatCount="indefinite" path="M590,98 H660"/></circle>
+      <rect class="node-box" x="660" y="73" width="50" height="50" rx="6"/>
+      <text class="node-sub" x="685" y="103" font-size="9">DB</text>
+
+      <text class="node-sub" x="290" y="140" font-size="10">result &lt; 0 → reject, sold out</text>
+      <text class="node-sub" x="520" y="150" font-size="10">hash(seatId) % partitions</text>
+      <text class="node-sub" x="520" y="164" font-size="10">→ same seat, same partition, in order</text>
+    </svg>
+    <div class="diagram-caption">Redis settles the race in microseconds → Kafka preserves per-seat order → DB gets one clean write</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>Kafka only guarantees ordering <strong>within a single partition</strong> — partitioning key = <code>seatId</code>, so <code>hash(seatId) % partitions</code> always routes that seat's traffic to one lane.</li>
+      <li>Redis is single-threaded, so <code>DECR</code> is atomic — no lock needed, no two users can both land on the same countdown value.</li>
+      <li>The booking service is the bridge: Redis check first, only send to Kafka if the decrement stayed ≥ 0.</li>
+      <li><strong>Failure edge case:</strong> Redis says sold, but the DB insert fails afterward → compensate by incrementing Redis back, or run a periodic reconciliation job comparing Redis count vs DB row count.</li>
+      <li>Production pattern: DB is the source of truth, Redis is the fast counter, Kafka gives ordering + durability, reconciliation is the safety net.</li>
+    </ul>
+    <div class="codebox">Long remaining = redisTemplate.opsForValue().decrement("seat:101");
+if (remaining &lt; 0) throw new RuntimeException("Sold Out");
+kafkaTemplate.send("seat-booking", seatId, userId); // seatId = key</div>
+  </div>
+
+  <details class="qa"><summary>What happens if Redis crashes mid-sale?</summary><div class="a">Run Redis Cluster with AOF persistence enabled, treat the database as the real source of truth, and rebuild the Redis counters from the DB on restart.</div></details>
+  <details class="qa"><summary>Why not just use a DB row lock instead of Redis?</summary><div class="a">Row locks work but don't scale to millions of concurrent hits — they queue up connections and contend on disk I/O. Redis keeps the hot decision in memory and off the DB's critical path.</div></details>
+</section>
+
+<!-- ============ SHEET 03 : WEBSOCKET ============ -->
+<section class="sheet" id="sheet-03">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 03 / 08 — REAL-TIME</div><h2>Live Order Notifications</h2></div>
+    <div class="tagline">Push, don't poll — and fan out across every server</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Polling is like calling a restaurant every 30 seconds to ask "is my food ready yet?" A WebSocket is like staying on the line — the restaurant just tells you the moment it's done. The tricky part: your call might get answered by any of three different front desks (server instances). So when the kitchen (order service) finishes, it shouts the update over a shared intercom (Redis pub/sub) that every desk can hear — and only the desk that's actually on the phone with you passes the message along.</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 220" width="720">
+      <rect class="node-box" x="10" y="80" width="100" height="45"/><text class="node-label" x="60" y="105">Order Svc</text>
+      <path class="flowline" d="M110,102 H190"/>
+      <circle class="dot" r="5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M110,102 H190"/></circle>
+
+      <rect class="node-box" x="190" y="80" width="90" height="45"/><text class="node-label" x="235" y="105">Kafka</text>
+      <path class="flowline" d="M280,102 H360"/>
+      <circle class="dot" r="5"><animateMotion dur="1.4s" begin="0.4s" repeatCount="indefinite" path="M280,102 H360"/></circle>
+
+      <rect class="node-box" x="360" y="80" width="120" height="45" rx="6"/><text class="node-label" x="420" y="98">Redis</text><text class="node-sub" x="420" y="114">pub/sub</text>
+
+      <path class="flowline" d="M480,102 C520,102 520,40 560,40"/>
+      <path class="flowline" d="M480,102 H560"/>
+      <path class="flowline" d="M480,102 C520,102 520,164 560,164"/>
+      <circle class="dot-lime" r="4"><animateMotion dur="1.3s" begin="0.7s" repeatCount="indefinite" path="M480,102 C520,102 520,40 560,40"/></circle>
+      <circle class="dot-red" r="4"><animateMotion dur="1.3s" begin="0.9s" repeatCount="indefinite" path="M480,102 H560"/></circle>
+      <circle class="dot-lime" r="4"><animateMotion dur="1.3s" begin="1.1s" repeatCount="indefinite" path="M480,102 C520,102 520,164 560,164"/></circle>
+
+      <rect class="node-box" x="560" y="18" width="120" height="44"/><text class="node-sub" x="620" y="36">Instance 1</text><text class="node-sub" x="620" y="50" fill="var(--lime)">has session ✓</text>
+      <rect class="node-box" x="560" y="80" width="120" height="44"/><text class="node-sub" x="620" y="98">Instance 2</text><text class="node-sub" x="620" y="112" fill="var(--muted-dim)">no session</text>
+      <rect class="node-box" x="560" y="142" width="120" height="44"/><text class="node-sub" x="620" y="160">Instance 3</text><text class="node-sub" x="620" y="174" fill="var(--lime)">has session ✓</text>
+
+      <path class="flowline" d="M680,40 C710,40 710,10 700,10" stroke-dasharray="0"/>
+      <text class="node-sub" x="600" y="205" font-size="10">only instances with an open socket for that user actually push the frame</text>
+    </svg>
+    <div class="diagram-caption">STOMP over WebSocket for delivery · Redis pub/sub solves the "which server is this user on" problem</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>Spring config: <code>/ws</code> = handshake endpoint, <code>/topic</code> = broadcast broker, <code>/app</code> = client-to-server prefix.</li>
+      <li>The core cluster problem: WebSocket connections are <strong>stateful</strong>, but load balancers route each request wherever's free — so one instance can't assume it owns the user's connection.</li>
+      <li>Fix: Redis Pub/Sub (or RabbitMQ/Kafka) — every instance subscribes to the same channel; only the instance holding the live socket for that user forwards the message.</li>
+      <li>Per-order channel pattern: backend creates <code>orderId</code> → frontend subscribes to <code>/topic/order/{orderId}</code> → backend publishes status changes to that exact topic.</li>
+      <li>WhatsApp-style contrast: true persistent TCP connections, users sharded across connection servers, offline messages queued for reconnect, ACK levels = sent / delivered / read.</li>
+    </ul>
+  </div>
+
+  <details class="qa"><summary>Why is polling actually bad here — isn't it simpler?</summary><div class="a">Polling means constant requests even when nothing changed, wasting bandwidth and adding latency up to the poll interval. Push delivers updates the instant they happen and idles quietly otherwise.</div></details>
+  <details class="qa"><summary>What if the user's WebSocket instance goes down mid-session?</summary><div class="a">The client reconnects (SockJS handles fallback/retry), gets routed to a live instance, resubscribes to its topic, and Redis pub/sub means any instance can pick up serving that channel going forward.</div></details>
+</section>
+
+<!-- ============ SHEET 04 : BLOOM FILTER ============ -->
+<section class="sheet" id="sheet-04">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 04 / 08 — CACHING</div><h2>Bloom Filter</h2></div>
+    <div class="tagline">A bouncer with a blurry memory, guarding your database</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Imagine a bouncer who can't quite remember faces individually, but instantly knows "that person has definitely never been on any guest list" — while for anyone else he can only say "maybe, check the full list." That's a Bloom filter: a small bit array that can prove absence with total certainty, but can only suggest presence. It's placed in front of the database purely to reject junk IDs before they waste a real lookup.</p>
+  </div>
+
+  <div class="widget">
+    <div class="label">Try it — insert IDs, then check one</div>
+    <div class="bloom-controls">
+      <input id="bloomInsert" type="text" placeholder="ID to insert, e.g. 101">
+      <button class="btn" onclick="bloomInsert()">Insert</button>
+      <input id="bloomCheck" type="text" placeholder="ID to check, e.g. 999">
+      <button class="btn secondary" onclick="bloomCheck()">Check</button>
+      <button class="btn secondary" onclick="bloomReset()">Reset</button>
+    </div>
+    <div class="bitarray" id="bitarray"></div>
+    <div class="bloom-result" id="bloomResult">Bit array is empty. Insert an ID to set its 3 bits.</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>Structure = one bit array + several independent hash functions (commonly 3).</li>
+      <li><strong>Insert:</strong> run all hash functions on the ID, set every resulting bit position to 1. Bits are freely shared between different IDs — that's expected, not a bug.</li>
+      <li><strong>Lookup:</strong> if <em>any</em> of the required bits is 0 → definitely not present, reject immediately. If all bits are 1 → maybe present, so go check the real database.</li>
+      <li>False positives are possible (shared bits can coincidentally all be 1 for an ID never inserted) — false negatives are not.</li>
+      <li>Implementation: in-process with Guava for a single service, or RedisBloom when many services need to share one filter.</li>
+      <li>Main use: stop <strong>cache penetration</strong> — junk or non-existent IDs that would otherwise hammer the DB on every request.</li>
+    </ul>
+  </div>
+
+  <details class="qa"><summary>Can you ever remove an ID from a Bloom filter?</summary><div class="a">Not from a standard one — clearing a bit could break lookups for a different ID sharing that bit. Removal needs a variant like a Counting Bloom Filter, which stores small counters instead of single bits.</div></details>
+  <details class="qa"><summary>How do you size the bit array and pick the number of hash functions?</summary><div class="a">Both are tuned against your expected item count and an acceptable false-positive rate — more bits and more hash functions lower false positives, up to a point, at the cost of memory and CPU.</div></details>
+</section>
+
+<!-- ============ SHEET 05 : HOT KEY ============ -->
+<section class="sheet" id="sheet-05">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 05 / 08 — SCALING</div><h2>The Hot Key Problem</h2></div>
+    <div class="tagline">Clustering doesn't save you when everyone wants the same key</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>A restaurant with ten waiters is only "scaled" if the crowd spreads across them. But if every single customer insists on the same one waiter — say, one viral product page — that waiter melts down while the other nine stand idle. Redis Cluster has the same issue: one key always maps to one node, no matter how many nodes exist. The fixes all boil down to either spreading the crowd (split the key, add local memory, add helpers) or shrinking it before it even arrives (stop it at the door).</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 210" width="720">
+      <rect class="node-box" x="290" y="10" width="140" height="34" rx="4"/><text class="node-label" x="360" y="32" font-size="11">product:123 (hot)</text>
+
+      <path class="flowline" d="M300,44 C240,80 180,100 130,120"/>
+      <path class="flowline" d="M360,44 V120"/>
+      <path class="flowline" d="M420,44 C480,80 540,100 590,120"/>
+      <circle class="dot-red" r="4"><animateMotion dur="1.1s" repeatCount="indefinite" path="M300,44 C240,80 180,100 130,120"/></circle>
+      <circle class="dot-red" r="4"><animateMotion dur="1.1s" begin="0.2s" repeatCount="indefinite" path="M360,44 V120"/></circle>
+      <circle class="dot-red" r="4"><animateMotion dur="1.1s" begin="0.4s" repeatCount="indefinite" path="M420,44 C480,80 540,100 590,120"/></circle>
+
+      <text class="node-sub" x="360" y="66" font-size="10">every request, same CRC16 slot</text>
+
+      <rect class="node-box" x="60" y="120" width="140" height="40" rx="4"/><text class="node-label" x="130" y="144" font-size="11">Redis Node 1</text>
+      <rect class="node-box" x="290" y="120" width="140" height="40" rx="4"/><text class="node-label" x="360" y="144" font-size="11" fill="var(--red)">🔥 overloaded</text>
+      <rect class="node-box" x="520" y="120" width="140" height="40" rx="4"/><text class="node-label" x="590" y="144" font-size="11">Redis Node 3</text>
+
+      <text class="node-sub" x="360" y="190" font-size="11">fix: split into product:123:0 … :4 → each shard lands on a different node</text>
+    </svg>
+    <div class="diagram-caption">one popular key always resolves to one node — sharding the key is what actually spreads the load</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet — five real fixes</div>
+    <ul>
+      <li><strong>Local cache</strong> on each app server (e.g. Caffeine, short TTL) — most requests never even reach Redis.</li>
+      <li><strong>Key sharding</strong> — split <code>product:123</code> into <code>product:123:0..4</code>; reads pick a random shard, writes fan out to all shards.</li>
+      <li><strong>Read replicas</strong> — point reads at replicas, keep writes on the master.</li>
+      <li><strong>CDN / edge cache</strong> — for near-static hot data (prices, public API responses), stop most traffic before it reaches the backend at all.</li>
+      <li><strong>Request coalescing</strong> — 1,000 simultaneous requests for the same key become 1 real Redis call; the other 999 just wait on that same result.</li>
+      <li>Detect hot keys first with monitoring — <code>redis-cli --hotkeys</code>, ops/sec, CPU, latency via Prometheus.</li>
+    </ul>
+  </div>
+
+  <details class="qa"><summary>Doesn't key sharding break strong consistency for writes?</summary><div class="a">Writes have to fan out to every shard, which briefly widens the window where shards disagree — acceptable for things like "like counts" where eventual consistency is fine, less so for money.</div></details>
+  <details class="qa"><summary>Why not just add more Redis nodes?</summary><div class="a">Because one key still hashes to exactly one slot, and one slot lives on exactly one node — more nodes spread cold data fine, but do nothing for a single key everyone is hammering.</div></details>
+</section>
+
+<!-- ============ SHEET 06 : TOKEN BUCKET ============ -->
+<section class="sheet" id="sheet-06">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 06 / 08 — RATE LIMITING</div><h2>Token Bucket</h2></div>
+    <div class="tagline">A bucket that refills on its own, one drop at a time</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Give every user a small bucket that starts full of tokens. Each request spends one token. The bucket quietly refills at a steady drip rate over time. As long as tokens remain, requests sail through instantly — even in a quick burst. Run dry, and requests get turned away until the drip tops it back up. It's simple, fast, and forgives short bursts without ever needing a clock-based window.</p>
+  </div>
+
+  <div class="widget">
+    <div class="label">Try it — capacity 6, refills 1 token / 2s</div>
+    <div class="bucket-row">
+      <div class="bucket" id="bucket"></div>
+      <div>
+        <button class="btn" onclick="sendRequest()">Send request</button>
+        <div class="bucket-log" id="bucketLog">Bucket full — 6/6 tokens.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>State needed: <code>capacity</code>, current <code>tokens</code>, <code>refillRate</code>, <code>lastRefillTimestamp</code>.</li>
+      <li>On every request: refill based on elapsed time first, then check if a token is available, then consume or reject.</li>
+      <li>Handles bursts gracefully (a full bucket lets a burst through) while still capping sustained throughput to the refill rate.</li>
+      <li>Contrast with fixed/sliding window limiters: token bucket doesn't reset hard at window boundaries, so it avoids the "double burst at the edge of two windows" problem.</li>
+      <li>At scale, the counter has to live somewhere shared (e.g. Redis) rather than in one JVM's memory, or each app instance enforces its own separate limit.</li>
+    </ul>
+    <div class="codebox">public synchronized boolean allowRequest() {
+    refillTokens();
+    if (tokens > 0) { tokens--; return true; }
+    return false;
+}</div>
+  </div>
+
+  <details class="qa"><summary>How is this different from a leaky bucket?</summary><div class="a">Token bucket allows bursts up to the full capacity instantly. Leaky bucket smooths output to a constant rate regardless of how requests arrived, so it never allows a burst through.</div></details>
+  <details class="qa"><summary>How would you rate-limit per-user across many servers?</summary><div class="a">Move the token count into a shared store like Redis and make the refill-and-decrement an atomic script (e.g. a Lua script) so concurrent servers can't both consume the same last token.</div></details>
+</section>
+
+<!-- ============ SHEET 07 : METRICS ============ -->
+<section class="sheet" id="sheet-07">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 07 / 08 — OBSERVABILITY</div><h2>Metrics Pipeline</h2></div>
+    <div class="tagline">Micrometer records, Prometheus visits, Grafana narrates</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>Micrometer is a fitness tracker strapped to your app, quietly logging vitals — request counts, memory, latency — all the time. Prometheus is a nurse who walks by every few seconds and jots down the current readings. Grafana is the chart on the wall that turns weeks of those jotted readings into a picture you can actually read at a glance.</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 170" width="720">
+      <rect class="node-box" x="10" y="60" width="130" height="50"/><text class="node-label" x="75" y="82">Spring App</text><text class="node-sub" x="75" y="98">Micrometer</text>
+      <rect class="node-box" x="200" y="60" width="150" height="50"/><text class="node-label" x="275" y="90">/actuator/prometheus</text>
+      <rect class="node-box" x="430" y="60" width="120" height="50"/><text class="node-label" x="490" y="90">Prometheus</text>
+      <rect class="node-box" x="610" y="60" width="100" height="50"/><text class="node-label" x="660" y="90">Grafana</text>
+
+      <path class="flowline" d="M140,85 H200"/>
+      <path class="flowline" d="M350,85 H430"/>
+      <path class="flowline" d="M550,85 H610"/>
+      <circle class="dot" r="4"><animateMotion dur="1.5s" repeatCount="indefinite" path="M140,85 H200"/></circle>
+      <circle class="dot" r="4"><animateMotion dur="0.9s" repeatCount="indefinite" path="M430,60 C400,40 380,40 355,60"/></circle>
+      <circle class="dot-lime" r="4"><animateMotion dur="1.5s" begin="0.5s" repeatCount="indefinite" path="M550,85 H610"/></circle>
+      <text class="node-sub" x="490" y="140" font-size="10">Prometheus pulls (scrapes) every few seconds — the app never pushes</text>
+    </svg>
+    <div class="diagram-caption">app exposes → Prometheus pulls on an interval → Grafana renders the history</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>Dependencies: <code>spring-boot-starter-actuator</code> + <code>micrometer-registry-prometheus</code>.</li>
+      <li>Actuator exposes the endpoint, Micrometer collects the numbers, the Prometheus registry formats them the way Prometheus expects.</li>
+      <li>Prometheus is a <strong>pull</strong> system — it scrapes <code>/actuator/prometheus</code> on a schedule defined in its own config, the app doesn't push anything.</li>
+      <li>Custom business metrics are trivial to add via <code>MeterRegistry.counter(...).increment()</code> — e.g. <code>orders_created_total</code>.</li>
+      <li>45-second answer: Spring Boot uses Micrometer as its metrics facade, exposes them at <code>/actuator/prometheus</code>, Prometheus scrapes and stores them, Grafana visualizes.</li>
+    </ul>
+  </div>
+
+  <details class="qa"><summary>Why pull instead of push?</summary><div class="a">Pulling lets Prometheus control scrape frequency and easily detect a dead target (a missed scrape), and it keeps the app free of any dependency on where metrics are being sent.</div></details>
+  <details class="qa"><summary>How would you alert on a metric, like error rate spiking?</summary><div class="a">Define an alerting rule in Prometheus against the scraped time series (e.g. error rate over a 5-minute window crossing a threshold), and route the firing alert through Alertmanager to Slack, email, or PagerDuty.</div></details>
+</section>
+
+<!-- ============ SHEET 08 : AGGREGATOR ============ -->
+<section class="sheet" id="sheet-08">
+  <div class="titleblock">
+    <div><div class="sheetno">SHEET 08 / 08 — INTEGRATION</div><h2>Aggregator Pattern</h2></div>
+    <div class="tagline">One clean answer, built from ten messy ones</div>
+  </div>
+
+  <div class="callout">
+    <div class="label">Plain English</div>
+    <p>It's a flight-comparison site, but for anything: instead of you visiting ten airline websites and copying numbers into a spreadsheet, one service asks all ten at once, waits for the replies, translates their ten different formats into one common shape, and hands you a single ranked list. You never talk to the airlines directly — you talk to the aggregator.</p>
+  </div>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 720 200" width="720">
+      <rect class="node-box" x="10" y="80" width="90" height="40"/><text class="node-label" x="55" y="105">Client</text>
+      <path class="flowline" d="M100,100 H180"/>
+      <circle class="dot" r="5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M100,100 H180"/></circle>
+
+      <rect class="node-box" x="180" y="65" width="140" height="70" rx="6"/><text class="node-label" x="250" y="90">Quote Engine</text><text class="node-sub" x="250" y="106">(aggregator)</text>
+
+      <path class="flowline" d="M320,80 C380,50 420,30 460,20"/>
+      <path class="flowline" d="M320,100 H460"/>
+      <path class="flowline" d="M320,120 C380,150 420,170 460,180"/>
+      <circle class="dot-lime" r="4"><animateMotion dur="1s" begin=".1s" repeatCount="indefinite" path="M320,80 C380,50 420,30 460,20"/></circle>
+      <circle class="dot-lime" r="4"><animateMotion dur="1s" begin=".2s" repeatCount="indefinite" path="M320,100 H460"/></circle>
+      <circle class="dot-lime" r="4"><animateMotion dur="1s" begin=".3s" repeatCount="indefinite" path="M320,120 C380,150 420,170 460,180"/></circle>
+
+      <rect class="node-box" x="460" y="4" width="130" height="32"/><text class="node-sub" x="525" y="24">Insurer A</text>
+      <rect class="node-box" x="460" y="84" width="130" height="32"/><text class="node-sub" x="525" y="104">Insurer B</text>
+      <rect class="node-box" x="460" y="164" width="130" height="32"/><text class="node-sub" x="525" y="184">Insurer C</text>
+
+      <path class="flowline" d="M590,20 C650,20 650,100 610,100" opacity="0.5"/>
+      <text class="node-sub" x="640" y="60" font-size="10">standardize</text>
+      <text class="node-sub" x="640" y="74" font-size="10">+ rank</text>
+    </svg>
+    <div class="diagram-caption">calls fan out in parallel → responses are normalized to one shape → ranked list returned</div>
+  </div>
+
+  <div class="cheatsheet">
+    <div class="label">Interview Cheat Sheet</div>
+    <ul>
+      <li>Calls to each provider run in <strong>parallel</strong> (e.g. <code>CompletableFuture</code>), not sequentially — total latency ≈ the slowest single call, not the sum.</li>
+      <li>Each provider returns its own shape (<code>premium</code>, <code>annualPrice</code>, <code>amount</code>...) — the aggregator's real job is normalizing that into one common schema before ranking.</li>
+      <li><strong>Failure handling</strong>: if one provider errors or times out, log it, skip it, and still return the results that succeeded — pair with timeouts and a circuit breaker per provider.</li>
+      <li>Seen everywhere: flight/hotel search, product price comparison, food delivery search, and the general "Backend for Frontend" pattern.</li>
+      <li>45-second answer: the Quote Engine calls every insurer's API in parallel, standardizes the differing response formats, ranks them, and returns one unified comparison — centralizing logic the client would otherwise have to do itself.</li>
+    </ul>
+  </div>
+
+  <details class="qa"><summary>What's the difference between an Aggregator and an API Gateway?</summary><div class="a">A gateway mostly routes and enforces cross-cutting concerns (auth, rate limits) for individual requests. An aggregator actively calls multiple backends for a single client request and merges their results into one response.</div></details>
+  <details class="qa"><summary>How do you keep the aggregator from becoming a single point of slowness?</summary><div class="a">Per-provider timeouts and circuit breakers so one slow provider can't stall the whole response, caching for repeat queries, and returning partial results rather than waiting on every provider to succeed.</div></details>
+</section>
+
+<div class="checklist">
+  <h3>60-Second Recap Before You Walk In</h3>
+  <ol>
+    <li><strong>Salting:</strong> unique salt per password defeats rainbow tables; BCrypt's cost factor tunes how slow hashing is on purpose.</li>
+    <li><strong>Seat booking:</strong> Redis atomic decrement settles the race; Kafka partitioned by seatId keeps per-seat ordering.</li>
+    <li><strong>Live notifications:</strong> WebSocket pushes instead of polling; Redis pub/sub solves cross-instance fan-out.</li>
+    <li><strong>Bloom filter:</strong> certain about absence, only probabilistic about presence — shields the DB from junk lookups.</li>
+    <li><strong>Hot key:</strong> clustering doesn't spread one popular key — shard the key, cache locally, add replicas, or coalesce requests.</li>
+    <li><strong>Token bucket:</strong> refill steadily, spend per request, allow bursts up to capacity.</li>
+    <li><strong>Metrics:</strong> Micrometer collects, Prometheus pulls on a schedule, Grafana visualizes.</li>
+    <li><strong>Aggregator:</strong> call many backends in parallel, normalize their shapes, return one ranked answer.</li>
+  </ol>
+  <div class="who">DRAWN FOR INTERVIEW PREP · REVISION SET 01 · GOOD LUCK</div>
+</div>
+
+</div>
+
+<script>
+// ---- Bloom filter widget ----
+const BLOOM_SIZE = 20;
+let bits = new Array(BLOOM_SIZE).fill(0);
+let ownerMap = {}; // bit index -> ids that set it
+
+function bloomHashes(id){
+  // three simple deterministic hash-like functions over the string
+  let s = 0; for(const c of String(id)) s += c.charCodeAt(0);
+  const h1 = (s*7 + 3) % BLOOM_SIZE;
+  const h2 = (s*13 + 11) % BLOOM_SIZE;
+  const h3 = (s*19 + 17) % BLOOM_SIZE;
+  return [h1,h2,h3];
+}
+
+function renderBits(highlight){
+  const el = document.getElementById('bitarray');
+  el.innerHTML = '';
+  for(let i=0;i<BLOOM_SIZE;i++){
+    const d = document.createElement('div');
+    d.className = 'bit' + (bits[i] ? ' on' : '') + ((highlight && highlight.includes(i)) ? ' hit' : '');
+    d.textContent = bits[i];
+    el.appendChild(d);
+  }
+}
+function bloomInsert(){
+  const v = document.getElementById('bloomInsert').value.trim();
+  if(!v){ return; }
+  const idx = bloomHashes(v);
+  idx.forEach(i => bits[i] = 1);
+  renderBits(idx);
+  document.getElementById('bloomResult').textContent = `Inserted "${v}" → set bits ${idx.join(', ')}.`;
+}
+function bloomCheck(){
+  const v = document.getElementById('bloomCheck').value.trim();
+  if(!v){ return; }
+  const idx = bloomHashes(v);
+  const allSet = idx.every(i => bits[i] === 1);
+  renderBits(idx);
+  document.getElementById('bloomResult').innerHTML = allSet
+    ? `Checked "${v}" → bits ${idx.join(', ')} all set → <span style="color:var(--lime)">MAYBE present</span>, go check the DB.`
+    : `Checked "${v}" → bits ${idx.join(', ')} not all set → <span style="color:var(--red)">DEFINITELY NOT present</span>, request rejected.`;
+}
+function bloomReset(){
+  bits = new Array(BLOOM_SIZE).fill(0);
+  renderBits();
+  document.getElementById('bloomResult').textContent = 'Bit array cleared.';
+}
+renderBits();
+
+// ---- Token bucket widget ----
+const CAPACITY = 6;
+const REFILL_MS = 2000;
+let tokens = CAPACITY;
+
+function renderBucket(){
+  const b = document.getElementById('bucket');
+  b.innerHTML = '';
+  for(let i=0;i<tokens;i++){
+    const t = document.createElement('div');
+    t.className = 'token';
+    b.appendChild(t);
+  }
+}
+function sendRequest(){
+  const log = document.getElementById('bucketLog');
+  if(tokens > 0){
+    tokens--;
+    log.textContent = `Request allowed. ${tokens}/${CAPACITY} tokens left.`;
+  } else {
+    log.innerHTML = `<span style="color:var(--red)">Rejected — bucket empty, wait for refill.</span>`;
+  }
+  renderBucket();
+}
+setInterval(() => {
+  if(tokens < CAPACITY){
+    tokens++;
+    renderBucket();
+    const log = document.getElementById('bucketLog');
+    if(!log.textContent.startsWith('Rejected')) log.textContent = `Refilled +1 token → ${tokens}/${CAPACITY}.`;
+  }
+}, REFILL_MS);
+renderBucket();
+</script>
+
+</body>
+</html>
